@@ -1,0 +1,16 @@
+{
+  "name": "goals-2027",
+  "version": "1.0.0",
+  "description": "2027 goals tracker: life areas and international exploits",
+  "scripts": {
+    "dev": "node dev-server.js"
+  },
+  "dependencies": {
+    "@vercel/blob": "^2.9.0"
+  },
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  }
+}
