@@ -8,12 +8,18 @@ import path from 'node:path';
 
 const PREFIX = 'goals-2027/db-';
 const KEEP_VERSIONS = 10;
-const SEED_PATH = path.join(process.cwd(), 'data', 'goals.json');
+import SEED from './seed.js';
+
+const LOCAL_PATH = path.join(process.cwd(), 'data', 'goals.json');
 
 const useBlob = () => Boolean(process.env.BLOB_READ_WRITE_TOKEN);
 
 async function seed() {
-  return JSON.parse(await readFile(SEED_PATH, 'utf8'));
+  // Locally, data/goals.json holds your saved edits; on Vercel the bundled seed is used.
+  if (!process.env.VERCEL) {
+    try { return JSON.parse(await readFile(LOCAL_PATH, 'utf8')); } catch {}
+  }
+  return structuredClone(SEED);
 }
 
 async function blobVersions() {
@@ -43,7 +49,7 @@ export async function writeDb(doc) {
     if (process.env.VERCEL) {
       throw new Error('Storage is not connected. Add a Vercel Blob store to this project, then redeploy.');
     }
-    await writeFile(SEED_PATH, body + '\n');
+    await writeFile(LOCAL_PATH, body + '\n');
     return;
   }
   const { put, del } = await import('@vercel/blob');
