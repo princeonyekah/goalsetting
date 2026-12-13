@@ -34,13 +34,18 @@ async function blobVersions() {
   return out.sort((a, b) => new Date(b.uploadedAt) - new Date(a.uploadedAt));
 }
 
+function migrate(doc) {
+  if (doc?.meta && (!doc.meta.owner || doc.meta.owner === 'Onyeka')) doc.meta.owner = 'Princewill Onyekah';
+  return doc;
+}
+
 export async function readDb() {
-  if (!useBlob()) return seed();
+  if (!useBlob()) return migrate(await seed());
   const versions = await blobVersions();
-  if (!versions.length) return seed();
+  if (!versions.length) return migrate(await seed());
   const res = await fetch(versions[0].url, { cache: 'no-store' });
   if (!res.ok) throw new Error(`Could not read data (${res.status})`);
-  return res.json();
+  return migrate(await res.json());
 }
 
 export async function writeDb(doc) {

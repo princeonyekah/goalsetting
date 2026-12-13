@@ -46,11 +46,13 @@ export function render(doc) {
         <div class="year" aria-hidden="true">${meta.year}</div>
         <h1>${themeHtml(meta.theme)}</h1>
         <p class="lede">Twelve areas of life rated now and again in December, and ${goals.length} ${goals.length === 1 ? 'exploit' : 'exploits'} that take my physiotherapy career across borders.</p>
-        <button class="btn quiet edit-only" id="edit-theme" type="button" style="margin-top:16px">Change the theme for the year</button>
+        <button class="btn quiet edit-only" id="edit-theme" type="button" style="margin-top:16px">Change the theme or your name</button>
       </div>
-      <figure class="passport-photo">
-        <img src="/img/portrait.webp" width="640" height="640" alt="Portrait of ${esc(meta.owner || 'the owner')}">
-        <figcaption><span>${esc((meta.owner || '').toUpperCase())}</span><span>${meta.year}</span></figcaption>
+      <figure class="contact-sheet">
+        <img class="main" src="/img/portrait-suit.webp" width="800" height="1000" alt="${esc(meta.owner)} in a dark suit and tie">
+        <img src="/img/portrait-passport.webp" width="800" height="1000" alt="${esc(meta.owner)}, passport photo">
+        <img src="/img/portrait-arms.webp" width="800" height="1000" alt="${esc(meta.owner)} with arms folded">
+        <figcaption><span>${esc(meta.owner.toUpperCase())}</span><span>${meta.year}</span></figcaption>
       </figure>
     </section>
 
@@ -96,7 +98,7 @@ export function render(doc) {
     modal({
       title: 'Theme for the year',
       fields: `<div class="field"><label for="f-theme">Theme</label><input id="f-theme" name="theme" type="text" required value="${esc(meta.theme)}"><p class="hint">Start it with “Year of” to get the stamp on the words that follow.</p><p class="field-error" data-error-for="theme" hidden>Give the year a theme.</p></div>
-        <div class="field"><label for="f-owner">Your name</label><input id="f-owner" name="owner" type="text" autocomplete="given-name" value="${esc(meta.owner)}"></div>`,
+        <div class="field"><label for="f-owner">Your name</label><input id="f-owner" name="owner" type="text" autocomplete="name" value="${esc(meta.owner)}"></div>`,
       onSubmit: (fd) => save((d) => { d.meta.theme = fd.get('theme').trim(); d.meta.owner = fd.get('owner').trim(); }),
     });
   });

@@ -84,23 +84,93 @@ async function api(method, body, query = '') {
   return data;
 }
 
-/** Apply a change and save the whole JSON document. Returns true on success. */
-export async function save(mutate, okMessage = 'Saved') {
-  if (!editing()) { openUnlock(); return false; }
-  const draft = structuredClone(state.doc);
-  mutate(draft);
+/* ---------- autosave ----------
+   change() applies an edit to the page straight away, then saves the whole JSON document
+   in the background. Quick successive edits are bundled into one save. */
+let dirty = false, inFlight = false, timer = null, conflict = false;
+
+function setSaveState(kind, text) {
+  const el = $('#save-state');
+  if (!el) return;
+  el.dataset.state = kind;
+  el.textContent = text;
+}
+
+async function flush() {
+  clearTimeout(timer);
+  if (inFlight || !dirty || conflict) return;
+  dirty = false;
+  inFlight = true;
+  setSaveState('saving', 'Saving…');
   try {
-    state.doc = await api('PUT', draft);
-    renderPage(state.doc);
+    const saved = await api('PUT', state.doc);
+    state.doc.meta.revision = saved.meta.revision;
+    state.doc.meta.updatedAt = saved.meta.updatedAt;
     paintChrome();
-    toast(okMessage);
-    return true;
+    setSaveState('ok', 'All changes saved');
   } catch (err) {
-    if (err.status === 401) { lock(false); openUnlock(); }
-    toast(err.message, 'error');
-    return false;
+    if (err.status === 401) { dirty = true; lock(false); openUnlock(); }
+    else if (err.status === 409) {
+      conflict = true;
+      setSaveState('error', 'Changed on another device.');
+      showConflict();
+    } else {
+      dirty = true;
+      setSaveState('error', 'Not saved. Check your connection.');
+      toast(err.message, 'error');
+    }
+  } finally {
+    inFlight = false;
+    if (dirty && !conflict) timer = setTimeout(flush, 800);
   }
 }
+
+function showConflict() {
+  if ($('#conflict-bar')) return;
+  const bar = document.createElement('div');
+  bar.id = 'conflict-bar';
+  bar.className = 'conflict-bar';
+  bar.setAttribute('role', 'alert');
+  bar.innerHTML = '<div class="wrap"><span>This was updated on another device, so your latest edit was not saved.</span><button class="btn" type="button">Load the latest version</button></div>';
+  bar.querySelector('button').addEventListener('click', () => location.reload());
+  $('.site-head').after(bar);
+}
+
+/**
+ * Edit the data. mutate(doc) changes state.doc in place.
+ * opts.render: redraw the page afterwards (default true). Use false while typing in a field.
+ * opts.message: optional toast, for adds and deletes.
+ */
+export function change(mutate, opts = {}) {
+  if (!editing()) { openUnlock(); return false; }
+  if (conflict) { showConflict(); return false; }
+  mutate(state.doc);
+  dirty = true;
+  if (opts.render !== false) renderPage(state.doc);
+  if (opts.message) toast(opts.message);
+  setSaveState('pending', 'Saving…');
+  clearTimeout(timer);
+  timer = setTimeout(flush, opts.now ? 0 : 600);
+  return true;
+}
+
+/** Save right away and wait for it, e.g. before leaving the page. Returns true if saved. */
+export async function saveNow() {
+  clearTimeout(timer);
+  while (inFlight) await new Promise((r) => setTimeout(r, 100));
+  await flush();
+  return !dirty && !conflict;
+}
+
+/** Older call style used by dialogs: resolves true once the change is queued. */
+export async function save(mutate, message) {
+  return change(mutate, { message, now: true });
+}
+
+window.addEventListener('beforeunload', (e) => {
+  if (dirty || inFlight) { e.preventDefault(); e.returnValue = ''; }
+});
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
 
 /* ---------- edit lock ---------- */
 function lock(announce = true) {
@@ -108,7 +178,7 @@ function lock(announce = true) {
   store.clear('goals2027-key');
   paintChrome();
   renderPage(state.doc);
-  if (announce) toast('Editing locked. Visitors see a read-only view.');
+  if (announce) toast('Signed out. Visitors see a read-only view.');
 }
 
 function ensureUnlockDialog() {
@@ -118,19 +188,19 @@ function ensureUnlockDialog() {
   d.setAttribute('aria-labelledby', 'unlock-title');
   d.innerHTML = `
     <form method="dialog" novalidate>
-      <h2 id="unlock-title">Unlock editing</h2>
-      <p class="intro">Anyone with the link can read this page. Only you can change it.</p>
+      <h2 id="unlock-title">Sign in to edit</h2>
+      <p class="intro">Anyone with the link can read these pages. Only you can change them, and every change saves by itself.</p>
       <div class="field">
         <label for="unlock-pw">Password</label>
         <input id="unlock-pw" name="pw" type="password" autocomplete="current-password" required>
         <p class="field-error" id="unlock-err" hidden></p>
       </div>
       <label class="steps" style="display:flex;gap:12px;align-items:center;margin-top:16px;min-height:44px;cursor:pointer">
-        <input type="checkbox" name="remember" style="width:22px;height:22px;accent-color:var(--accent)"> Keep me signed in on this device
+        <input type="checkbox" name="remember" checked style="width:22px;height:22px;accent-color:var(--accent)"> Keep me signed in on this device
       </label>
       <div class="dlg-actions">
         <button class="btn" value="cancel" formnovalidate type="button" data-close>Cancel</button>
-        <button class="btn primary" type="submit">Unlock</button>
+        <button class="btn primary" type="submit">Sign in</button>
       </div>
     </form>`;
   document.body.append(d);
@@ -153,7 +223,7 @@ function ensureUnlockDialog() {
       form.pw.removeAttribute('aria-invalid');
       paintChrome();
       renderPage(state.doc);
-      toast('Editing unlocked');
+      toast('You can edit now. Tap anything to change it.');
     } catch (ex) {
       state.key = null;
       err.textContent = ex.message;
@@ -161,7 +231,7 @@ function ensureUnlockDialog() {
       form.pw.setAttribute('aria-invalid', 'true');
       form.pw.select();
     } finally {
-      btn.disabled = false; btn.textContent = 'Unlock';
+      btn.disabled = false; btn.textContent = 'Sign in';
     }
   });
   return d;
@@ -174,16 +244,18 @@ function paintChrome() {
   const editBtn = $('#edit-toggle');
   if (editBtn) {
     editBtn.innerHTML = editing()
-      ? `${icon.lock}<span>Lock</span>`
+      ? `${icon.lock}<span>Done editing</span>`
       : `${icon.pen}<span>Edit</span>`;
-    editBtn.setAttribute('aria-label', editing() ? 'Lock editing' : 'Unlock editing');
+    editBtn.setAttribute('aria-label', editing() ? 'Stop editing and sign out' : 'Sign in to edit');
   }
+  const brand = $('#brand-name');
+  if (brand && state.doc?.meta.owner) brand.textContent = state.doc.meta.owner;
   const stamp = $('#updated-at');
   if (stamp && state.doc) stamp.textContent = `Last updated ${fmtDate(state.doc.meta.updatedAt, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}`;
 }
 
 async function share() {
-  const data = { title: document.title, text: `${state.doc?.meta.owner || 'My'} 2027 goals: ${state.doc?.meta.theme || ''}`, url: location.href };
+  const data = { title: document.title, text: `${state.doc?.meta.owner || 'My'}: 2027 goals: ${state.doc?.meta.theme || ''}`, url: location.href };
   try {
     if (navigator.share) { await navigator.share(data); return; }
     await navigator.clipboard.writeText(location.href);
@@ -214,7 +286,7 @@ function importJson(file) {
 }
 
 function wireChrome() {
-  $('#edit-toggle')?.addEventListener('click', () => (editing() ? lock() : openUnlock()));
+  $('#edit-toggle')?.addEventListener('click', async () => { if (editing()) { await flush(); lock(); } else openUnlock(); });
   $('#share-btn')?.addEventListener('click', share);
   $('#export-btn')?.addEventListener('click', exportJson);
   const imp = $('#import-file');
@@ -283,4 +355,49 @@ export async function boot(render) {
     const main = $('main .wrap');
     if (main) main.innerHTML = `<div class="empty-state"><h2>The goals could not load</h2><p>${esc(err.message)}</p><button class="btn primary" onclick="location.reload()">Try again</button></div>`;
   }
+}
+
+/* ---------- inline editing helpers ---------- */
+
+/** Ten tap targets for a 1–10 rating. Tapping the current value clears it. */
+export function ratingPicker(name, value, label) {
+  return `<div class="rate" role="group" aria-label="${esc(label)}" data-rate="${esc(name)}">
+    ${Array.from({ length: 10 }, (_, i) => i + 1).map((n) => `<button type="button" data-v="${n}" aria-pressed="${Number(value) === n}" aria-label="${n} out of 10">${n}</button>`).join('')}
+  </div>`;
+}
+
+/** Wire every rating picker inside root. setter(doc, name, valueOrNull). */
+export function bindRatings(root, setter) {
+  root.querySelectorAll('[data-rate]').forEach((group) => {
+    group.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-v]');
+      if (!b) return;
+      const v = b.getAttribute('aria-pressed') === 'true' ? null : Number(b.dataset.v);
+      group.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(Number(x.dataset.v) === v)));
+      change((d) => setter(d, group.dataset.rate, v), { render: false });
+      group.dispatchEvent(new CustomEvent('rated', { detail: v, bubbles: true }));
+    });
+  });
+}
+
+/** Save a text box, select or date as the person types or picks. */
+export function bindField(el, setter) {
+  const evt = el.tagName === 'SELECT' || el.type === 'date' ? 'change' : 'input';
+  el.addEventListener(evt, () => change((d) => setter(d, el.value), { render: false }));
+  if (el.tagName === 'TEXTAREA') {
+    const fit = () => { el.style.height = 'auto'; el.style.height = Math.max(el.scrollHeight + 2, 96) + 'px'; };
+    el.addEventListener('input', fit);
+    requestAnimationFrame(fit);
+  }
+}
+
+/** Segmented choice (priority, status). setter(doc, value). */
+export function bindChoice(root, setter, { allowNone = false } = {}) {
+  root.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-choice]');
+    if (!b) return;
+    const clearing = allowNone && b.getAttribute('aria-pressed') === 'true';
+    root.querySelectorAll('button[data-choice]').forEach((x) => x.setAttribute('aria-pressed', String(!clearing && x === b)));
+    change((d) => setter(d, clearing ? '' : b.dataset.choice), { render: false });
+  });
 }

@@ -53,7 +53,7 @@ function clean(doc) {
     meta: {
       year: 2027,
       theme: str(m.theme, 120) || 'Year of International Exploits',
-      owner: str(m.owner, 80),
+      owner: str(m.owner, 80) || 'Princewill Onyekah',
       revision: Number(m.revision) || 0,
       updatedAt: new Date().toISOString(),
     },

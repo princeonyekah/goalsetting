@@ -26,7 +26,7 @@ def page(key, title, script, body=None):
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{title}</title>
-  <meta name="description" content="Onyeka's 2027 goals: twelve life areas and the international registrations that make up the Year of International Exploits.">
+  <meta name="description" content="Princewill Onyekah's 2027 goals: twelve life areas and the international registrations that make up the Year of International Exploits.">
   <meta name="theme-color" content="#13212E">
   <meta property="og:title" content="{title}">
   <meta property="og:description" content="Twelve life areas, one year, and the plan to practise physiotherapy abroad.">
@@ -42,7 +42,7 @@ def page(key, title, script, body=None):
 <body>
   <header class="site-head">
     <div class="wrap">
-      <a class="brand" href="/">Onyeka <b>2027</b></a>
+      <a class="brand" href="/"><span id="brand-name">Princewill Onyekah</span> <b>2027</b></a>
       <nav class="nav" aria-label="Main">
 {nav(key)}
       </nav>
@@ -55,7 +55,7 @@ def page(key, title, script, body=None):
     </div>
   </header>
   <div class="edit-bar edit-only" role="region" aria-label="Editing">
-    <div class="wrap"><span><strong>You are editing.</strong> Changes save straight away and show on the shared link.</span></div>
+    <div class="wrap"><span><strong>You are editing.</strong> Tap or type to change anything. Visitors see your changes on the shared link.</span><span class="save-state" id="save-state" data-state="ok" role="status" aria-live="polite">All changes saved</span></div>
   </div>
   <main id="main">
     <div class="wrap">

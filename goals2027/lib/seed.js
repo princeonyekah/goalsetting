@@ -3,7 +3,7 @@ export default {
   "meta": {
     "year": 2027,
     "theme": "Year of International Exploits",
-    "owner": "Onyeka",
+    "owner": "Princewill Onyekah",
     "revision": 1,
     "updatedAt": "2026-12-13T10:35:00.000Z"
   },

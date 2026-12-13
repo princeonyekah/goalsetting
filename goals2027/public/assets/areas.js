@@ -1,91 +1,92 @@
-import { $, $$, esc, uid, modal, save, ratingOptions, PRIORITIES, latestRating, icon, state } from './core.js';
+import { $, $$, esc, uid, change, saveNow, editing, latestRating, icon, ratingPicker, bindRatings, bindChoice, PRIORITIES } from './core.js';
 
 const text = (s) => (s ? `<div class="text">${esc(s)}</div>` : '<span class="empty">Not written yet</span>');
 const rating = (n) => (n ? `<span class="rating num">${n}<small>/10</small></span>` : '<span class="empty">–</span>');
 
-export function areaForm(a = {}) {
-  return `
-    <div class="field"><label for="f-name">Life area</label><input id="f-name" name="name" type="text" required value="${esc(a.name || '')}"><p class="field-error" data-error-for="name" hidden>Name the area.</p></div>
-    <div class="field-row" style="margin-top:16px">
-      <div class="field"><label for="f-rs">Rating now</label><select id="f-rs" name="ratingStart">${ratingOptions(a.ratingStart)}</select></div>
-      <div class="field"><label for="f-pr">Priority</label><select id="f-pr" name="priority"><option value="">Not set</option>${PRIORITIES.map((p) => `<option ${a.priority === p ? 'selected' : ''}>${p}</option>`).join('')}</select></div>
-      <div class="field"><label for="f-re">Rating in December</label><select id="f-re" name="ratingEnd">${ratingOptions(a.ratingEnd)}</select></div>
-    </div>
-    <div class="field"><label for="f-cr">Current reality</label><textarea id="f-cr" name="currentReality" placeholder="Where this part of life stands today">${esc(a.currentReality || '')}</textarea></div>
-    <div class="field"><label for="f-vi">Vision in one year</label><textarea id="f-vi" name="vision" placeholder="What it looks like by December 2027">${esc(a.vision || '')}</textarea></div>`;
-}
-
-export function applyAreaForm(target, fd) {
-  target.name = fd.get('name').trim();
-  target.ratingStart = fd.get('ratingStart') ? Number(fd.get('ratingStart')) : null;
-  target.ratingEnd = fd.get('ratingEnd') ? Number(fd.get('ratingEnd')) : null;
-  target.priority = fd.get('priority');
-  target.currentReality = fd.get('currentReality').trim();
-  target.vision = fd.get('vision').trim();
-}
-
-export function editArea(id) {
-  const a = state.doc.areas.find((x) => x.id === id);
-  const dlg = modal({
-    title: a ? `Edit ${a.name}` : 'Add a life area',
-    fields: areaForm(a),
-    submitLabel: a ? 'Save changes' : 'Add area',
-    extraLeft: a ? '<button class="btn danger" type="button" data-delete>Delete area</button>' : '',
-    onSubmit: (fd) => save((d) => {
-      if (a) applyAreaForm(d.areas.find((x) => x.id === id), fd);
-      else { const n = { id: uid('area'), checkins: [] }; applyAreaForm(n, fd); d.areas.push(n); }
-    }, a ? 'Saved' : 'Area added'),
-  });
-  dlg.querySelector('[data-delete]')?.addEventListener('click', async () => {
-    if (!confirm(`Delete “${a.name}” and its check-ins? Exploits linked to it stay, without an area.`)) return;
-    if (await save((d) => {
-      d.areas = d.areas.filter((x) => x.id !== id);
-      d.goals.forEach((g) => { if (g.areaId === id) g.areaId = ''; });
-    }, 'Area deleted')) dlg.close();
-  });
+export function pagePhoto(src, alt) {
+  return `<figure class="page-photo"><img src="${src}" width="800" height="1000" alt="${esc(alt)}"></figure>`;
 }
 
 export function render(doc) {
   const priorityOrder = { High: 0, Medium: 1, Low: 2, '': 3 };
   const sort = new URLSearchParams(location.search).get('sort');
   const areas = sort === 'priority' ? [...doc.areas].sort((a, b) => priorityOrder[a.priority] - priorityOrder[b.priority]) : doc.areas;
+  const ed = editing();
 
   $('main .wrap').innerHTML = `
-    <div class="page-title">
+    <div class="page-title with-photo">
       <div>
         <h1>Life areas</h1>
         <p>Rate each area from 1 to 10 now, write down the honest reality and the vision for December, then rate it again at the end of the year.</p>
+        <p class="edit-only tip">Tap a number to rate an area. Tap the name to write its reality and vision.</p>
+        <div class="title-actions">
+          <a class="btn" href="${sort === 'priority' ? '/areas' : '/areas?sort=priority'}">${sort === 'priority' ? 'Original order' : 'Sort by priority'}</a>
+        </div>
       </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <a class="btn" href="${sort === 'priority' ? '/areas' : '/areas?sort=priority'}">${sort === 'priority' ? 'Original order' : 'Sort by priority'}</a>
-        <button class="btn primary edit-only" id="add-area" type="button">${icon.plus}Add an area</button>
-      </div>
+      ${pagePhoto('/img/portrait-arms.webp', `Portrait of ${doc.meta.owner}, arms folded`)}
     </div>
+    ${ed ? `<ul class="area-cards">${areas.map((a) => {
+      const href = `/area?id=${encodeURIComponent(a.id)}`;
+      return `<li class="area-card" data-area="${esc(a.id)}">
+        <div class="area-card-head">
+          <h2><a href="${href}">${esc(a.name)}</a></h2>
+          <a class="edit-link" href="${href}">${icon.pen}Write reality, vision and check-ins</a>
+        </div>
+        <div class="area-card-fields">
+          <div class="field"><span class="lbl">Rating now</span>${ratingPicker('ratingStart', a.ratingStart, `${a.name}, rating now`)}</div>
+          <div class="field"><span class="lbl">Priority</span><div class="seg" role="group" aria-label="${esc(a.name)} priority">${PRIORITIES.map((p) => `<button type="button" data-choice="${p}" aria-pressed="${a.priority === p}">${p}</button>`).join('')}</div></div>
+          <div class="field"><span class="lbl">Rating in December</span>${ratingPicker('ratingEnd', a.ratingEnd, `${a.name}, rating in December`)}</div>
+        </div>
+      </li>`;
+    }).join('')}</ul>` : `
     <div class="table-card">
       <table class="areas">
         <caption class="visually-hidden">Life areas with ratings, current reality, vision and priority</caption>
         <thead><tr>
           <th scope="col">Life area</th><th scope="col">Rating now</th><th scope="col">Current reality</th>
           <th scope="col">Vision in one year</th><th scope="col">Priority</th><th scope="col">Rating in December</th>
-          <th scope="col" class="col-act edit-only"><span class="visually-hidden">Actions</span></th>
         </tr></thead>
         <tbody>
           ${areas.map((a) => {
             const latest = latestRating(a);
             return `<tr>
-              <td class="area-name"><a href="/area?id=${encodeURIComponent(a.id)}">${esc(a.name)}</a>${latest ? `<div class="muted" style="font-size:.875rem;margin-top:4px">Latest check-in ${latest}/10</div>` : ''}</td>
-              <td class="ratings-inline" data-label="Rating now">${rating(a.ratingStart)}</td>
+              <td class="area-name"><a href="/area?id=${encodeURIComponent(a.id)}">${esc(a.name)}</a>${latest ? `<div class="muted small">Latest check-in ${latest}/10</div>` : ''}</td>
+              <td data-label="Rating now">${rating(a.ratingStart)}</td>
               <td data-label="Current reality">${text(a.currentReality)}</td>
               <td data-label="Vision in one year">${text(a.vision)}</td>
               <td data-label="Priority">${a.priority ? `<span class="prio" data-p="${a.priority}">${a.priority}</span>` : '<span class="empty">–</span>'}</td>
               <td data-label="Rating in December">${rating(a.ratingEnd)}</td>
-              <td class="col-act edit-only"><button class="btn" type="button" data-edit="${esc(a.id)}" aria-label="Edit ${esc(a.name)}">Edit</button></td>
             </tr>`;
           }).join('')}
         </tbody>
       </table>
-    </div>`;
+    </div>`}
+    <form class="quick-add edit-only" id="add-area" novalidate>
+      <label for="new-area">Add another life area</label>
+      <div class="quick-add-row">
+        <input id="new-area" name="name" type="text" placeholder="For example: Learning Spanish" autocomplete="off">
+        <button class="btn primary" type="submit">${icon.plus}Add area</button>
+      </div>
+      <p class="field-error" hidden>Type a name first.</p>
+    </form>`;
 
-  $('#add-area')?.addEventListener('click', () => editArea(null));
-  $$('[data-edit]').forEach((b) => b.addEventListener('click', () => editArea(b.dataset.edit)));
+  $$('.area-card').forEach((tr) => {
+    const id = tr.dataset.area;
+    bindRatings(tr, (d, field, v) => { d.areas.find((x) => x.id === id)[field] = v; });
+    const seg = tr.querySelector('.seg');
+    if (seg) bindChoice(seg, (d, v) => { d.areas.find((x) => x.id === id).priority = v; }, { allowNone: true });
+  });
+
+  $('#add-area')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const input = e.currentTarget.name;
+    const err = e.currentTarget.querySelector('.field-error');
+    const name = input.value.trim();
+    err.hidden = !!name;
+    input.setAttribute('aria-invalid', String(!name));
+    if (!name) { input.focus(); return; }
+    const id = uid('area');
+    change((d) => d.areas.push({ id, name, ratingStart: null, ratingEnd: null, currentReality: '', vision: '', priority: '', checkins: [] }), { message: `${name} added` });
+    if (await saveNow()) location.href = `/area?id=${encodeURIComponent(id)}`;
+  });
 }

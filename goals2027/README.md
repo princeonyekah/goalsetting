@@ -3,7 +3,7 @@
 A small multipage site for tracking 2027: twelve life areas (rating, current reality, vision, priority, December rating, monthly check-ins) and the "exploits" (HCPC, CORU, PBNZ, AHPRA, IELTS, Spain, Health Match BC, plus anything you add) with steps, dates, notes and links.
 
 - **Anyone with the link** sees a read-only view.
-- **You** press **Edit**, enter your password, and can add, change or delete anything. Changes save straight away.
+- **You** press **Edit**, enter your password once (it remembers this device), and change things where they are: tap a rating, type in a box, tick a step. Everything saves by itself; the green bar shows "All changes saved".
 - **The database is one JSON file.** On Vercel it lives in Vercel Blob (Vercel's file storage). Each save writes a new copy and the last 10 are kept as automatic backups. The footer has **Download backup (JSON)**, and **Restore from backup** when editing.
 
 ## Deploy on Vercel (about 5 minutes)
@@ -17,6 +17,24 @@ A small multipage site for tracking 2027: twelve life areas (rating, current rea
 6. Open your `.vercel.app` link, press **Edit**, enter the password. The first save copies the starting data from `data/goals.json` into Blob storage.
 
 Why Blob and not just `data/goals.json`? Vercel's servers can't save changes to files in your project; anything written there disappears. Blob keeps the same JSON file permanently. `data/goals.json` is the starting data only.
+
+## How to edit (once deployed)
+| To… | Do this |
+|---|---|
+| Rate an area | **Life areas** → Edit → tap a number. Tap it again to clear. |
+| Write current reality / vision | Tap the area's name, type in the boxes. |
+| Add a monthly check-in | On the area's page: tap a number, add a note, **Add check-in**. |
+| Add an exploit | **Exploits** → type it in **Add an exploit** → Enter, then type its steps (Enter after each). |
+| Change status, date, link, notes | Open the exploit and change it. |
+| Tick off a step | Tap its checkbox. |
+| Change the theme or your name | **Overview** → Edit → **Change the theme or your name**. |
+| Stop editing | **Done editing**. |
+
+## Updating the code later
+Your goals live in Vercel Blob storage, not in these files, so replacing files never touches your data.
+1. In GitHub, open the `goals2027` folder → **Add file → Upload files**.
+2. Drag in the contents of the new `goals2027` folder (all files and folders). Same-named files are replaced.
+3. **Commit changes**. Vercel redeploys by itself in about a minute.
 
 ## Run it on your computer
 
@@ -36,7 +54,8 @@ Locally, saves go straight into `data/goals.json`.
 | `public/goals.html` | Exploits with filters, steps, notes, links |
 | `api/data.js` | The API: read (public), save (password), validation |
 | `lib/store.js` | JSON storage in Vercel Blob, or on disk locally |
-| `data/goals.json` | Starting data |
+| `lib/seed.js` | Starting data, used until the first save |
+| `data/goals.json` | Local copy of the data when running on your computer |
 | `build_pages.py` | Regenerates the shared header/footer in the HTML pages (only if you change them) |
 
 ## Design notes
