@@ -34,8 +34,15 @@ async function blobVersions() {
   return out.sort((a, b) => new Date(b.uploadedAt) - new Date(a.uploadedAt));
 }
 
+export const emptyQuarters = () => ['Q1', 'Q2', 'Q3', 'Q4'].map((id) => ({ id, focus: '', objectives: [], wins: '', lessons: '', rating: null }));
+
 function migrate(doc) {
   if (doc?.meta && (!doc.meta.owner || doc.meta.owner === 'Onyeka')) doc.meta.owner = 'Princewill Onyekah';
+  if (!Array.isArray(doc.quarters) || doc.quarters.length !== 4) doc.quarters = emptyQuarters();
+  if (!doc.journal || typeof doc.journal !== 'object') doc.journal = { days: {}, months: {} };
+  doc.journal.days ||= {};
+  doc.journal.months ||= {};
+  if (typeof doc.meta.journalPublic !== 'boolean') doc.meta.journalPublic = false;
   return doc;
 }
 

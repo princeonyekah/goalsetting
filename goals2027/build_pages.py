@@ -7,6 +7,8 @@ PAGES = [
     ("areas", "Life areas", "/areas", "Life areas · 2027 goals", "areas"),
     ("area", None, None, "Life area · 2027 goals", "area"),
     ("goals", "Exploits", "/goals", "Exploits · 2027 goals", "goals"),
+    ("quarters", "Quarters", "/quarters", "Quarters · 2027 goals", "quarters"),
+    ("journal", "Journal", "/journal", "Journal · 2027 goals", "journal"),
 ]
 NAV = [(p[1], p[2], p[0]) for p in PAGES if p[1]]
 

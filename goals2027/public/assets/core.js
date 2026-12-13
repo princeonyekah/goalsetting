@@ -2,6 +2,24 @@
 
 export const STATUSES = ['Not started', 'In progress', 'Submitted', 'Waiting', 'Done', 'Paused'];
 export const PRIORITIES = ['High', 'Medium', 'Low'];
+export const YEAR = 2027;
+export const QUARTERS = [
+  { id: 'Q1', label: 'January to March', months: [1, 2, 3] },
+  { id: 'Q2', label: 'April to June', months: [4, 5, 6] },
+  { id: 'Q3', label: 'July to September', months: [7, 8, 9] },
+  { id: 'Q4', label: 'October to December', months: [10, 11, 12] },
+];
+export const MOODS = ['Rough', 'Low', 'Okay', 'Good', 'Great'];
+export const monthKey = (y, m) => `${y}-${String(m).padStart(2, '0')}`;
+export const monthName = (key, style = 'long') => new Date(key + '-15T12:00:00').toLocaleDateString('en-GB', { month: style, year: 'numeric' });
+export const quarterOfDate = (iso) => (iso && iso.startsWith(String(YEAR)) ? `Q${Math.ceil(Number(iso.slice(5, 7)) / 3)}` : null);
+/** The quarter to show first: the current one during 2027, Q1 before it, Q4 after it. */
+export function currentQuarter() {
+  const t = today();
+  if (t < `${YEAR}-01-01`) return 'Q1';
+  if (t > `${YEAR}-12-31`) return 'Q4';
+  return quarterOfDate(t);
+}
 
 const store = {
   get(k) { try { return sessionStorage.getItem(k) || localStorage.getItem(k); } catch { return null; } },
@@ -19,7 +37,8 @@ export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&a
 export const uid = (p = 'id') => `${p}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 export const editing = () => Boolean(state.key);
 export const areaById = (id) => state.doc.areas.find((a) => a.id === id);
-export const today = () => new Date().toISOString().slice(0, 10);
+export const isoDate = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const today = () => isoDate(new Date());
 
 export function fmtDate(iso, opts = { day: 'numeric', month: 'short', year: 'numeric' }) {
   if (!iso) return '';
@@ -217,6 +236,7 @@ function ensureUnlockDialog() {
     try {
       await api('POST', null, '?check=1');
       store.set('goals2027-key', pw, form.remember.checked);
+      state.doc = await api('GET'); // reload so private parts (the journal) arrive
       d.close();
       form.reset();
       err.hidden = true;

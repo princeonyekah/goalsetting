@@ -3,7 +3,7 @@ import { readDb, writeDb } from '../lib/store.js';
 
 const STATUSES = ['Not started', 'In progress', 'Submitted', 'Waiting', 'Done', 'Paused'];
 const PRIORITIES = ['', 'High', 'Medium', 'Low'];
-const MAX_BYTES = 900_000;
+const MAX_BYTES = 4_000_000;
 
 const str = (v, max = 4000) => (typeof v === 'string' ? v.slice(0, max) : '');
 const rating = (v) => {
@@ -48,6 +48,30 @@ function clean(doc) {
       done: Boolean(s.done),
     })),
   }));
+  const items = (list, max = 30) => (Array.isArray(list) ? list : []).slice(0, max).map((s) => ({ id: id(s.id), text: str(s.text, 300), done: Boolean(s.done) }));
+  const byId = Object.fromEntries((Array.isArray(doc.quarters) ? doc.quarters : []).map((q) => [q?.id, q]));
+  const quarters = ['Q1', 'Q2', 'Q3', 'Q4'].map((qid) => {
+    const q = byId[qid] || {};
+    return { id: qid, focus: str(q.focus, 2000), objectives: items(q.objectives), wins: str(q.wins), lessons: str(q.lessons), rating: rating(q.rating) };
+  });
+  const j = doc.journal && typeof doc.journal === 'object' ? doc.journal : {};
+  const days = {};
+  Object.entries(j.days || {}).slice(-1200).forEach(([k, v]) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || !v || typeof v !== 'object') return;
+    const mood = Number(v.mood);
+    days[k] = {
+      mood: Number.isInteger(mood) && mood >= 1 && mood <= 5 ? mood : null,
+      energy: rating(v.energy),
+      priorities: items(v.priorities, 5),
+      gratitude: str(v.gratitude, 2000),
+      notes: str(v.notes, 8000),
+    };
+  });
+  const months = {};
+  Object.entries(j.months || {}).slice(-60).forEach(([k, v]) => {
+    if (!/^\d{4}-\d{2}$/.test(k) || !v || typeof v !== 'object') return;
+    months[k] = { intention: str(v.intention, 2000), wins: str(v.wins), challenges: str(v.challenges), lessons: str(v.lessons), nextFocus: str(v.nextFocus, 2000), rating: rating(v.rating) };
+  });
   const m = doc.meta || {};
   return {
     meta: {
@@ -55,10 +79,13 @@ function clean(doc) {
       theme: str(m.theme, 120) || 'Year of International Exploits',
       owner: str(m.owner, 80) || 'Princewill Onyekah',
       revision: Number(m.revision) || 0,
+      journalPublic: m.journalPublic === true,
       updatedAt: new Date().toISOString(),
     },
     areas,
     goals,
+    quarters,
+    journal: { days, months },
   };
 }
 
@@ -74,7 +101,13 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   try {
     if (req.method === 'GET') {
-      return res.status(200).json(await readDb());
+      const doc = await readDb();
+      // The journal is private unless you choose to share it: visitors never receive it.
+      if (!doc.meta.journalPublic && !keyMatches(req.headers['x-edit-key'])) {
+        doc.journal = null;
+        doc.journalHidden = true;
+      }
+      return res.status(200).json(doc);
     }
 
     if (req.method === 'POST' && req.query?.check === '1') {
@@ -98,6 +131,8 @@ export default async function handler(req, res) {
           error: 'This was changed on another device. Reload to get the latest version, then make your edit again.',
         });
       }
+      // Never let a save without the journal wipe it out.
+      if (!incoming.journal) incoming.journal = current.journal;
       const next = clean(incoming);
       next.meta.revision = currentRev + 1;
       await writeDb(next);

@@ -28,6 +28,11 @@ Why Blob and not just `data/goals.json`? Vercel's servers can't save changes to 
 | Change status, date, link, notes | Open the exploit and change it. |
 | Tick off a step | Tap its checkbox. |
 | Change the theme or your name | **Overview** → Edit → **Change the theme or your name**. |
+| Set a quarter's focus and objectives | **Quarters** → pick Q1–Q4 → type the focus, add objectives (Enter after each), tick them off. |
+| Review a quarter | Same page, **End-of-quarter review**: rating, what went well, what to change. |
+| Write today's journal | **Journal** → **Daily**: tap a mood, an energy number, fill your top three, a few lines. Arrows or the calendar move between days. |
+| Write the monthly reflection | **Journal** → **Monthly**: intention at the start, review at the end. The right side totals your daily entries. |
+| Share the journal | Off by default. Tick **Let people with the shared link read my journal** at the bottom of the Journal page. |
 | Stop editing | **Done editing**. |
 
 ## Updating the code later
@@ -52,6 +57,8 @@ Locally, saves go straight into `data/goals.json`.
 | `public/areas.html` | The life-areas table |
 | `public/area.html?id=…` | One area: reality, vision, ratings, check-ins, linked exploits |
 | `public/goals.html` | Exploits with filters, steps, notes, links |
+| `public/quarters.html` | Q1 to Q4: focus, objectives, exploits due, review |
+| `public/journal.html` | Daily entries, monthly reflections, year calendar |
 | `api/data.js` | The API: read (public), save (password), validation |
 | `lib/store.js` | JSON storage in Vercel Blob, or on disk locally |
 | `lib/seed.js` | Starting data, used until the first save |

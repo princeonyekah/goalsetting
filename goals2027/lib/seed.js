@@ -5,7 +5,8 @@ export default {
     "theme": "Year of International Exploits",
     "owner": "Princewill Onyekah",
     "revision": 1,
-    "updatedAt": "2026-12-13T10:35:00.000Z"
+    "updatedAt": "2026-12-13T10:35:00.000Z",
+    "journalPublic": false
   },
   "areas": [
     {
@@ -200,5 +201,43 @@ export default {
       "notes": "",
       "steps": []
     }
-  ]
+  ],
+  "quarters": [
+    {
+      "id": "Q1",
+      "focus": "",
+      "objectives": [],
+      "wins": "",
+      "lessons": "",
+      "rating": null
+    },
+    {
+      "id": "Q2",
+      "focus": "",
+      "objectives": [],
+      "wins": "",
+      "lessons": "",
+      "rating": null
+    },
+    {
+      "id": "Q3",
+      "focus": "",
+      "objectives": [],
+      "wins": "",
+      "lessons": "",
+      "rating": null
+    },
+    {
+      "id": "Q4",
+      "focus": "",
+      "objectives": [],
+      "wins": "",
+      "lessons": "",
+      "rating": null
+    }
+  ],
+  "journal": {
+    "days": {},
+    "months": {}
+  }
 };

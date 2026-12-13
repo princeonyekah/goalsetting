@@ -1,4 +1,4 @@
-import { $, esc, fmtDate, daysUntil, goalProgress, latestRating, modal, save } from './core.js';
+import { $, esc, fmtDate, daysUntil, goalProgress, latestRating, modal, save, editing, today, QUARTERS, currentQuarter, MOODS } from './core.js';
 
 function themeHtml(theme) {
   const m = theme.match(/^(Year of )(.+)$/i);
@@ -11,6 +11,16 @@ function dueLabel(iso) {
   if (n === 0) return 'Due today';
   if (n === 1) return 'Due tomorrow';
   return fmtDate(iso);
+}
+
+function journalPrompt(doc) {
+  if (!doc.journal || !editing()) return '';
+  const e = doc.journal.days[today()];
+  return `<a class="journal-prompt" href="/journal">
+    <span><strong>${e ? 'Today\'s journal is started' : 'Write today\'s journal'}</strong>
+    <span class="muted">${e ? `${e.mood ? `Feeling ${MOODS[e.mood - 1].toLowerCase()}. ` : ''}Add to it any time today.` : 'Mood, energy, your top three and a few lines. About three minutes.'}</span></span>
+    <span class="btn primary" aria-hidden="true">${e ? 'Open' : 'Start'}</span>
+  </a>`;
 }
 
 export function render(doc) {
@@ -81,6 +91,24 @@ export function render(doc) {
             : `<p class="muted">Nothing has a due date yet. Give each exploit a target date on the <a href="/goals">Exploits</a> page and the next five show up here.</p>`}
         </div>
       </div>
+    </section>
+
+    ${journalPrompt(doc)}
+
+    <section class="section" aria-labelledby="quarters-h">
+      <div class="section-head"><h2 id="quarters-h">The year in quarters</h2><a href="/quarters">Plan the quarters</a></div>
+      <ol class="q-strip">${QUARTERS.map((m) => {
+        const q = doc.quarters.find((x) => x.id === m.id);
+        const total = q.objectives.length;
+        const done = q.objectives.filter((o) => o.done).length;
+        return `<li${m.id === currentQuarter() ? ' class="is-now"' : ''}><a href="/quarters?q=${m.id}">
+          <span class="q-name">${m.id}${m.id === currentQuarter() ? '<span class="q-now">now</span>' : ''}</span>
+          <span class="q-range">${m.label}</span>
+          <span class="q-focus">${q.focus ? esc(q.focus.length > 90 ? q.focus.slice(0, 88) + '…' : q.focus) : '<span class="muted">No focus yet</span>'}</span>
+          <span class="q-meter" aria-hidden="true"><span style="width:${total ? (done / total) * 100 : 0}%"></span></span>
+          <span class="q-stat num">${total ? `${done} of ${total} objectives` : 'No objectives yet'}</span>
+        </a></li>`;
+      }).join('')}</ol>
     </section>
 
     <section class="section" aria-labelledby="balance-h">
